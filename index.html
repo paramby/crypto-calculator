@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Crypto Profit Calculator</title>
+
+<!-- Standard favicon (desktop browsers) -->
+<link rel="icon" type="image/png" href="icon.png">
+
+<!-- iPhone / iPad Home Screen Icon -->
+<link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+
+<!-- Make it behave like an app on iOS -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Crypto P&L">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    padding: 40px;
+}
+
+select{
+	font-weight:bold;
+}
+
+select, input {
+    padding: 8px;
+    margin: 6px;
+    width: 220px;
+}
+
+button {
+    padding: 10px 20px;
+}
+
+/* Container for checkbox + label */
+.checkbox-container {
+    display: flex;
+    align-items: center; /* vertically center */
+    margin: 6px 0;
+    gap: 8px; /* space between checkbox and text */
+}
+
+/* Optional: increase checkbox size */
+.checkbox-container input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+}
+
+/* Label text */
+.checkbox-container label {
+    font-size: 16px;
+    cursor: pointer;
+}
+
+
+.result {
+    margin-top: 20px;
+    font-size: 18px;
+}
+
+.result table {
+    width: 500px;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+.result th {
+    background-color: #f0f0f0;
+    text-align: left;
+}
+
+.result td {
+    text-align: left;
+}
+
+.profit {
+    background-color: green;
+	color:#ffffff;
+    font-weight: bold;
+}
+
+.loss {
+    background-color: red;
+	color:#ffffff;
+    font-weight: bold;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>Crypto Profit Calculator (Manual + Binance Live)</h2>
+
+<select id="symbol">
+    <option value="">Select Symbol</option>
+    <option value="BTCUSDT">BTC/USDT</option>
+    <option value="ETHUSDT">ETH/USDT</option>
+    <option value="SOLUSDT">SOL/USDT</option>
+    <option value="BNBUSDT">BNB/USDT</option>
+    <option value="XRPUSDT">XRP/USDT</option>
+    <option value="DOGEUSDT">DOGE/USDT</option>
+</select><br>
+<input id="buyPrice" type="number" placeholder="Buy Price"/><br>
+<input id="sellPrice" type="number" placeholder="Sell Price (optional)"/><br>
+<input id="quantity" type="number" placeholder="Quantity"/><br>
+
+<div class="checkbox-container">
+    <input type="checkbox" id="useLive" checked>
+    <label for="useLive">Use Binance Live Price (auto refresh every 10s)</label>
+</div>
+<br><br>
+
+<button id="start">Start Tracking</button>
+<div class="result">
+1 USD = ₹ <span id="usdInr"><span>
+</div>
+<div class="result">
+    <table border="1" cellpadding="8" cellspacing="0">
+        <thead>
+            <tr>
+                <th width="50%">Result:-</th>
+				<th width="25%">USD</th>
+				<th>INR</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Live / Sell Price</td>
+                <td id="live">$0.00</td>
+				<td id="liveInr">₹0.00</td>
+            </tr>
+            <tr>
+                <td>Total Invested</td>
+                <td id="invested">$0.00</td>
+				<td id="investedInr">₹0.00</td>
+            </tr>
+            <tr>
+                <td>Current Value</td>
+                <td id="current">$0.00</td>
+				<td id="currentInr">₹0.00</td>
+            </tr>
+            <tr>
+                <td class="plColor">Profit / Loss</td>
+                <td id="profit">$0.00</td>
+				<td id="profitInr">₹0.00</td>
+            </tr>
+            <tr>
+                <td class="plColor">Profit %</td>
+                <td id="percent" colspan="2">0.00%</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+
+let intervalId = null;
+let usdToInr = 83; // default
+
+// Fetch live rate once at start
+$.get("https://open.er-api.com/v6/latest/USD", function(data){
+	//console.log(data.rates.INR);
+    usdToInr = data.rates.INR;
+	$("#usdInr").text(usdToInr);
+});
+
+
+
+$("#start").click(function () {
+
+    if(intervalId) clearInterval(intervalId);
+
+    let symbol = $("#symbol").val().toUpperCase();
+    let buy = parseFloat($("#buyPrice").val());
+    let qty = parseFloat($("#quantity").val());
+
+    if (!buy || !qty || ($("#useLive").is(":checked") && !symbol)) {
+        alert("Please fill required fields");
+        return;
+    }
+
+    function calculate(price){
+
+        let invested = buy * qty;
+        let current = price * qty;
+        let profit = current - invested;
+        let percent = (profit / invested) * 100;
+
+    // USD
+    $("#live").text("$" + price.toFixed(4));
+    $("#invested").text("$" + invested.toFixed(2));
+    $("#current").text("$" + current.toFixed(2));
+    $("#profit").text("$" + profit.toFixed(2));
+
+    // INR
+    $("#liveInr").text("₹" + (price * usdToInr).toFixed(2));
+    $("#investedInr").text("₹" + (invested * usdToInr).toFixed(2));
+    $("#currentInr").text("₹" + (current * usdToInr).toFixed(2));
+    $("#profitInr").text("₹" + (profit * usdToInr).toFixed(2));
+
+        let profitEl = $("#profit");
+        profitEl.text("$" + profit.toFixed(2));
+
+		let plColor=$(".plColor");
+        if (profit >= 0) {
+            plColor.removeClass("loss").addClass("profit");
+        } else {
+            plColor.removeClass("profit").addClass("loss");
+        }
+		
+
+        $("#percent").text(percent.toFixed(2) + "%");
+    }
+
+    function fetchPrice() {
+
+        // Manual sell price mode
+        if(!$("#useLive").is(":checked")){
+            let sell = parseFloat($("#sellPrice").val());
+            if(!sell){
+                alert("Enter Sell Price");
+                return;
+            }
+            calculate(sell);
+            return;
+        }
+
+        // Binance live price
+        $.get(`https://api.binance.us/api/v3/ticker/price?symbol=${symbol}`, function (data) {
+            calculate(parseFloat(data.price));
+        }).fail(function () {
+            alert("Invalid Binance Symbol (example: BTCUSDT)");
+            clearInterval(intervalId);
+        });
+    }
+
+    // Run once immediately
+    fetchPrice();
+
+    // Auto refresh every 10 seconds (only for live mode)
+    if($("#useLive").is(":checked")){
+        intervalId = setInterval(fetchPrice, 10000);
+    }
+});
+
+</script>
+
+</body>
+</html>
